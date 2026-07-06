@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIM予後予測ツール（回復期リハビリテーション）</title>
+<style>
+  :root {
+    --primary: #1a6b8f;
+    --primary-light: #e3f1f7;
+    --accent: #e07b39;
+    --pre: #2e8b57;
+    --motor: #1a6b8f;
+    --cog: #7b4fa6;
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --text: #263238;
+    --muted: #6b7a85;
+    --border: #d7dee3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5;
+    padding-bottom: 60px;
+  }
+  header {
+    background: var(--primary); color: #fff; padding: 14px 16px;
+    position: sticky; top: 0; z-index: 10;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 1.05rem; font-weight: 700; }
+  .ver-badge {
+    display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 12px;
+    background: #f6c344; color: #5a4500; font-size: 0.68rem; font-weight: 800; vertical-align: middle;
+  }
+  header .sub { font-size: 0.72rem; opacity: 0.85; }
+  main { max-width: 1080px; margin: 0 auto; padding: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 0.95rem; color: var(--primary); margin-bottom: 12px;
+    padding-left: 10px; border-left: 4px solid var(--primary);
+  }
+  .card h2.pre-title { color: var(--pre); border-left-color: var(--pre); }
+  /* --- 基本情報 --- */
+  .basics { display: flex; flex-wrap: wrap; gap: 18px; }
+  .field { min-width: 200px; }
+  .field label.title { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button {
+    padding: 10px 14px; min-height: 44px; border: 1.5px solid var(--border); border-radius: 8px;
+    background: #fff; font-size: 0.9rem; cursor: pointer; color: var(--text);
+  }
+  .seg button.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
+  .stepper { display: flex; align-items: center; gap: 4px; }
+  .stepper button {
+    width: 44px; height: 44px; font-size: 1.3rem; border: 1.5px solid var(--border);
+    border-radius: 8px; background: #fff; cursor: pointer;
+  }
+  .stepper input {
+    width: 72px; height: 44px; text-align: center; font-size: 1.05rem;
+    border: 1.5px solid var(--border); border-radius: 8px;
+  }
+  .field .note { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+  .hidden { display: none !important; }
+  /* --- FIM入力 --- */
+  .quickbar { margin-bottom: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .quickbar button {
+    padding: 9px 14px; min-height: 42px; border-radius: 8px; cursor: pointer;
+    border: 1.5px solid var(--pre); background: #eaf5ef; color: var(--pre); font-weight: 700; font-size: 0.82rem;
+  }
+  .quickbar button.cur-copy { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+  .fim-group-title {
+    font-size: 0.8rem; font-weight: 700; color: #fff; padding: 5px 12px; border-radius: 6px;
+    margin: 14px 0 8px; display: inline-block;
+  }
+  .fim-group-title.motor { background: var(--motor); }
+  .fim-group-title.cog { background: var(--cog); }
+  .fim-row {
+    display: flex; align-items: center; gap: 10px; padding: 7px 4px;
+    border-bottom: 1px dashed var(--border); flex-wrap: wrap;
+  }
+  .fim-row .name { flex: 0 0 190px; font-size: 0.88rem; }
+  .fim-row .name small { color: var(--muted); font-size: 0.7rem; }
+  .score-btns { display: flex; gap: 5px; flex: 1; }
+  .score-btns button {
+    flex: 1; min-width: 40px; min-height: 46px; font-size: 1.05rem; font-weight: 700;
+    border: 1.5px solid var(--border); border-radius: 8px; background: #fff;
+    color: var(--muted); cursor: pointer; touch-action: manipulation;
+  }
+  .score-btns button.on { color: #fff; }
+  .pre-set .motor-item .score-btns button.on,
+  .pre-set .cog-item .score-btns button.on { background: var(--pre); border-color: var(--pre); }
+  .cur-set .motor-item .score-btns button.on { background: var(--motor); border-color: var(--motor); }
+  .cur-set .cog-item .score-btns button.on { background: var(--cog); border-color: var(--cog); }
+  .progress { font-size: 0.82rem; color: var(--muted); margin-top: 10px; text-align: right; }
+  .progress b { color: var(--accent); }
+  /* --- 結果 --- */
+  #results.waiting { opacity: 0.45; }
+  .totals { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+  .total-box {
+    flex: 1; min-width: 145px; border-radius: 10px; padding: 12px 14px;
+    background: var(--primary-light); border: 1px solid var(--border);
+  }
+  .total-box .lbl { font-size: 0.72rem; color: var(--muted); font-weight: 700; }
+  .total-box .val { font-size: 1.5rem; font-weight: 800; color: var(--primary); }
+  .total-box .val small { font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+  .total-box.pre { background: #eaf5ef; }
+  .total-box.pre .val { color: var(--pre); }
+  .total-box.gap { background: #fdecec; }
+  .total-box.gap .val { color: #c0392b; }
+  .total-box.gain { background: #fdf1e7; }
+  .total-box.gain .val { color: var(--accent); }
+  .cap-note { font-size: 0.74rem; color: var(--accent); margin-bottom: 10px; }
+  .charts { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+  .chart-wrap { flex: 1; min-width: 320px; max-width: 500px; text-align: center; }
+  .chart-wrap h3 { font-size: 0.88rem; margin-bottom: 4px; }
+  .chart-wrap h3.motor { color: var(--motor); }
+  .chart-wrap h3.cog { color: var(--cog); }
+  .legend { font-size: 0.72rem; color: var(--muted); display: flex; gap: 12px; justify-content: center; margin-bottom: 4px; flex-wrap: wrap; }
+  .legend span::before { content: ""; display: inline-block; width: 20px; height: 3px; margin-right: 4px; vertical-align: middle; border-radius: 2px; }
+  .legend .pre::before { background: var(--pre); }
+  .legend .cur::before { background: #90a4ae; }
+  .legend .pred-m::before { background: var(--accent); }
+  svg { width: 100%; height: auto; }
+  /* --- 解離・あがりやすい項目 --- */
+  .improve-list { list-style: none; }
+  .improve-list li {
+    display: flex; align-items: center; gap: 10px; padding: 9px 6px;
+    border-bottom: 1px dashed var(--border); font-size: 0.88rem; flex-wrap: wrap;
+  }
+  .rank-badge {
+    width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+  .improve-list li .iname { flex: 0 0 185px; font-weight: 600; }
+  .improve-list li .cat { font-size: 0.68rem; padding: 2px 8px; border-radius: 10px; color: #fff; }
+  .cat.motor { background: var(--motor); }
+  .cat.cog { background: var(--cog); }
+  .gap-badge {
+    font-size: 0.72rem; font-weight: 700; color: #c0392b; background: #fdecec;
+    padding: 2px 8px; border-radius: 10px;
+  }
+  .arrow { color: var(--pre); font-weight: 700; }
+  .pred-txt { color: var(--accent); font-weight: 700; }
+  .diff-note { font-size: 0.72rem; color: var(--muted); }
+  .none-msg { color: var(--muted); font-size: 0.85rem; padding: 8px; }
+  /* --- footer/引用 --- */
+  .refs { font-size: 0.7rem; color: var(--muted); line-height: 1.7; }
+  .refs b { color: var(--text); }
+  .warn {
+    font-size: 0.75rem; background: #fff8e6; border: 1px solid #e8d9a0; border-radius: 8px;
+    padding: 10px 12px; margin-top: 10px; color: #6d5a10;
+  }
+  .toolbar { display: flex; gap: 8px; }
+  .toolbar button {
+    padding: 8px 14px; min-height: 40px; border-radius: 8px; border: none; cursor: pointer;
+    font-size: 0.82rem; font-weight: 700;
+  }
+  #btn-reset { background: rgba(255,255,255,0.18); color: #fff; }
+  #btn-print { background: #fff; color: var(--primary); }
+  @media print {
+    header .toolbar { display: none; }
+    .card { break-inside: avoid; border: 1px solid #bbb; }
+    body { background: #fff; padding-bottom: 0; }
+  }
+  @media (max-width: 640px) {
+    .fim-row .name { flex-basis: 100%; }
+    .improve-list li .iname { flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>FIM予後予測ツール<span class="ver-badge">β版 v0.9（プレリリース）</span></h1>
+    <div class="sub">病前FIM（天井）と現状FIMの解離を可視化し、退院時FIMを予測・完全ローカル動作</div>
+  </div>
+  <div class="toolbar">
+    <button id="btn-print" onclick="window.print()">印刷</button>
+    <button id="btn-reset" onclick="resetAll()">リセット</button>
+  </div>
+</header>
+<main>
+
+  <!-- 基本情報 -->
+  <section class="card">
+    <h2>① 基本情報</h2>
+    <div class="basics">
+      <div class="field">
+        <label class="title">疾患</label>
+        <div class="seg" id="disease-seg"></div>
+      </div>
+      <div class="field" id="field-age">
+        <label class="title">年齢</label>
+        <div class="stepper">
+          <button onclick="bumpAge(-5)">−5</button>
+          <button onclick="bumpAge(-1)">−</button>
+          <input type="number" id="age" value="75" min="18" max="110" inputmode="numeric" onchange="update()">
+          <button onclick="bumpAge(1)">＋</button>
+          <button onclick="bumpAge(5)">＋5</button>
+        </div>
+      </div>
+      <div class="field" id="field-sex">
+        <label class="title">性別</label>
+        <div class="seg">
+          <button id="sex-1" onclick="setSex(1)">男性</button>
+          <button id="sex-2" onclick="setSex(2)">女性</button>
+        </div>
+      </div>
+      <div class="field" id="field-days">
+        <label class="title">発症〜入院日数</label>
+        <div class="stepper">
+          <button onclick="bumpDays(-5)">−5</button>
+          <button onclick="bumpDays(-1)">−</button>
+          <input type="number" id="days" value="30" min="10" max="180" inputmode="numeric" onchange="update()">
+          <button onclick="bumpDays(1)">＋</button>
+          <button onclick="bumpDays(5)">＋5</button>
+        </div>
+        <div class="note">回復期病棟入院までの日数（10日未満は予測式の対象外）</div>
+      </div>
+    </div>
+    <div class="note" id="eq-note" style="margin-top:10px; font-size:0.75rem; color:var(--muted);"></div>
+  </section>
+
+  <!-- 病前FIM -->
+  <section class="card pre-set">
+    <h2 class="pre-title">② 病前FIM（発症前の生活レベル ＝ 回復の天井）</h2>
+    <div class="quickbar">
+      <button onclick="setAllPre7()">✓ 全項目 7点（病前完全自立）</button>
+    </div>
+    <div id="fim-pre"></div>
+    <div class="progress" id="pre-progress"></div>
+  </section>
+
+  <!-- 現状FIM -->
+  <section class="card cur-set">
+    <h2>③ 現状FIM（今回の評価）</h2>
+    <div id="fim-cur"></div>
+    <div class="progress" id="cur-progress"></div>
+  </section>
+
+  <!-- 結果 -->
+  <section class="card" id="results">
+    <h2>④ 解離の可視化と退院時予測</h2>
+    <div class="totals" id="totals"></div>
+    <div class="cap-note" id="cap-note"></div>
+    <div class="charts">
+      <div class="chart-wrap">
+        <h3 class="motor">運動項目（13項目）</h3>
+        <div class="legend"><span class="pre">病前（天井）</span><span class="cur">現状</span><span class="pred-m">退院時予測</span></div>
+        <div id="radar-motor"></div>
+      </div>
+      <div class="chart-wrap">
+        <h3 class="cog">認知項目（5項目）</h3>
+        <div class="legend"><span class="pre">病前（天井）</span><span class="cur">現状</span></div>
+        <div id="radar-cog"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- あがりやすい項目 -->
+  <section class="card" id="improve-card">
+    <h2>⑤ 解離がある項目のうち、あがりやすい順（難易度順）</h2>
+    <p class="diff-note" style="margin-bottom:8px;">
+      病前レベルとの解離（＝伸びしろ）がある項目だけを、Rasch分析に基づく項目難易度の易しい順に表示します。
+      難易度が低い項目ほど先に改善しやすいことが報告されており、練習課題の優先順位づけの参考になります。目標の上限は各項目の病前スコアです。
+    </p>
+    <ol class="improve-list" id="improve-list"></ol>
+  </section>
+
+  <!-- 根拠 -->
+  <section class="card">
+    <h2>根拠文献・注意事項</h2>
+    <div class="refs">
+      <b>退院時運動FIM予測式：</b> Mikayama S, et al. <i>Prognostic Equations and Accuracy of a Total Score of Functional Independence Measure at Discharge for Different Diseases in a Convalescent Rehabilitation Ward.</i> Cureus. 2024;16(8):e66509.（脳卒中 R²=0.799／大腿骨近位部骨折 R²=0.689／椎体圧迫骨折 R²=0.499／TKA R²=0.520）<br>
+      <b>項目難易度階層：</b> Linacre JM, et al. <i>The structure and stability of the Functional Independence Measure.</i> Arch Phys Med Rehabil. 1994;75(2):127-132.（Rasch分析による18項目の難易度序列）<br>
+      <b>FIMの信頼性：</b> Ottenbacher KJ, et al. Arch Phys Med Rehabil. 1996;77(12):1226-1232.
+    </div>
+    <div class="warn">
+      ⚠ 予測式（Mikayama 2024）は「現状FIM＝回復期入院時FIM」として計算した<b>参考値</b>で、年齢・性別・日数・FIM以外の因子（併存疾患・重症度・栄養状態など）は含まれていません。
+      予測式が直接推定するのは<b>退院時運動FIM合計点</b>で、本ツールでは病前レベルを回復上限（天井）として予測値をキャップしています。
+      項目別の予測値は難易度階層に基づいて合計点の改善分を配分した<b>推定プロファイル</b>です。
+      認知FIMの疾患別予測式は含まれないため、認知項目は病前と現状の解離のみ表示します。臨床判断と併用してください。<br>
+      🧪 <b>本ツールはプレリリース（β版 v0.9）です。</b>検証期間中のため、正式な診療記録・患者説明への使用は控え、気づいた不具合・改善案は作成者までお寄せください。
+    </div>
+  </section>
+
+</main>
+
+<script>
+"use strict";
+
+/* ================= データ定義 ================= */
+
+// FIM 18項目（標準順序）。diff = Rasch難易度順位（小さいほど易しい：運動1-13、認知1-5）
+const MOTOR_ITEMS = [
+  { id: "eating",         name: "食事",                 short: "食事",   diff: 1 },
+  { id: "grooming",       name: "整容",                 short: "整容",   diff: 2 },
+  { id: "bathing",        name: "清拭（入浴）",          short: "清拭",   diff: 10 },
+  { id: "dressUpper",     name: "更衣（上半身）",        short: "更衣上", diff: 7 },
+  { id: "dressLower",     name: "更衣（下半身）",        short: "更衣下", diff: 9 },
+  { id: "toileting",      name: "トイレ動作",            short: "トイレ", diff: 8 },
+  { id: "bladder",        name: "排尿管理",              short: "排尿",   diff: 4 },
+  { id: "bowel",          name: "排便管理",              short: "排便",   diff: 3 },
+  { id: "transferBed",    name: "移乗（ベッド・椅子）",   short: "移乗B",  diff: 5 },
+  { id: "transferToilet", name: "移乗（トイレ）",        short: "移乗T",  diff: 6 },
+  { id: "transferTub",    name: "移乗（浴槽・シャワー）", short: "移乗浴", diff: 11 },
+  { id: "locomotion",     name: "移動（歩行・車椅子）",   short: "移動",   diff: 12 },
+  { id: "stairs",         name: "移動（階段）",          short: "階段",   diff: 13 },
+];
+const COG_ITEMS = [
+  { id: "comprehension", name: "理解",       short: "理解", diff: 1 },
+  { id: "expression",    name: "表出",       short: "表出", diff: 2 },
+  { id: "social",        name: "社会的交流", short: "社会", diff: 3 },
+  { id: "problem",       name: "問題解決",   short: "問題", diff: 5 },
+  { id: "memory",        name: "記憶",       short: "記憶", diff: 4 },
+];
+const ALL_ITEMS = MOTOR_ITEMS.concat(COG_ITEMS);
+
+// 疾患別予測式（Mikayama et al. 2024, Cureus）sex: 男性=1, 女性=2
+const DISEASES = {
+  stroke: {
+    label: "脳卒中",
+    needs: { age: true, sex: false, days: false },
+    predict: (p) => 24.975 - 0.143 * p.age + 0.757 * p.mFIM + 0.642 * p.cFIM,
+    desc: "予測式：24.975 − 0.143×年齢 + 0.757×運動FIM + 0.642×認知FIM（R²=0.799）",
+  },
+  hip: {
+    label: "大腿骨近位部骨折",
+    needs: { age: false, sex: false, days: true },
+    predict: (p) => 25.002 - 0.126 * p.days + 0.526 * p.mFIM + 0.817 * p.cFIM,
+    desc: "予測式：25.002 − 0.126×発症〜入院日数 + 0.526×運動FIM + 0.817×認知FIM（R²=0.689）",
+  },
+  vcf: {
+    label: "椎体圧迫骨折",
+    needs: { age: false, sex: true, days: true },
+    predict: (p) => 23.859 + 3.883 * p.sex - 0.188 * p.days + 0.388 * p.mFIM + 1.083 * p.cFIM,
+    desc: "予測式：23.859 + 3.883×性別(男1/女2) − 0.188×発症〜入院日数 + 0.388×運動FIM + 1.083×認知FIM（R²=0.499）",
+  },
+  tka: {
+    label: "人工膝関節置換術（TKA）",
+    needs: { age: false, sex: true, days: false },
+    predict: (p) => 41.368 - 2.023 * p.sex + 0.172 * p.mFIM + 0.962 * p.cFIM,
+    desc: "予測式：41.368 − 2.023×性別(男1/女2) + 0.172×運動FIM + 0.962×認知FIM（R²=0.520）",
+  },
+};
+
+/* ================= 状態 ================= */
+const state = {
+  disease: "stroke",
+  sex: null,       // 1=男, 2=女
+  pre: {},         // 病前FIM itemId -> 1..7
+  cur: {},         // 現状FIM itemId -> 1..7
+};
+
+/* ================= UI構築 ================= */
+function buildDiseaseSeg() {
+  const seg = document.getElementById("disease-seg");
+  seg.innerHTML = "";
+  for (const key of Object.keys(DISEASES)) {
+    const b = document.createElement("button");
+    b.textContent = DISEASES[key].label;
+    b.id = "dis-" + key;
+    b.onclick = () => { state.disease = key; update(); };
+    seg.appendChild(b);
+  }
+}
+
+function buildFimInputs(containerId, set) { // set: "pre" | "cur"
+  const wrap = document.getElementById(containerId);
+  wrap.innerHTML = "";
+  const groups = [
+    { title: "運動項目（13項目）", cls: "motor", items: MOTOR_ITEMS },
+    { title: "認知項目（5項目）", cls: "cog", items: COG_ITEMS },
+  ];
+  for (const g of groups) {
+    const t = document.createElement("div");
+    t.className = "fim-group-title " + g.cls;
+    t.textContent = g.title;
+    wrap.appendChild(t);
+    for (const item of g.items) {
+      const row = document.createElement("div");
+      row.className = "fim-row " + (g.cls === "motor" ? "motor-item" : "cog-item");
+      const name = document.createElement("div");
+      name.className = "name";
+      name.innerHTML = item.name + ' <small>難易度 ' + item.diff + '/' + g.items.length + '</small>';
+      row.appendChild(name);
+      const btns = document.createElement("div");
+      btns.className = "score-btns";
+      for (let s = 1; s <= 7; s++) {
+        const b = document.createElement("button");
+        b.textContent = s;
+        b.id = "sc-" + set + "-" + item.id + "-" + s;
+        b.onclick = () => { state[set][item.id] = s; update(); };
+        btns.appendChild(b);
+      }
+      row.appendChild(btns);
+      wrap.appendChild(row);
+    }
+  }
+}
+
+/* ================= 操作 ================= */
+function setSex(v) { state.sex = v; update(); }
+function setAllPre7() {
+  for (const it of ALL_ITEMS) state.pre[it.id] = 7;
+  update();
+}
+function bumpAge(d) {
+  const el = document.getElementById("age");
+  el.value = Math.min(110, Math.max(18, (parseInt(el.value) || 75) + d));
+  update();
+}
+function bumpDays(d) {
+  const el = document.getElementById("days");
+  el.value = Math.min(180, Math.max(10, (parseInt(el.value) || 30) + d));
+  update();
+}
+function resetAll() {
+  state.pre = {};
+  state.cur = {};
+  state.sex = null;
+  state.disease = "stroke";
+  document.getElementById("age").value = 75;
+  document.getElementById("days").value = 30;
+  update();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ================= 計算 ================= */
+function sumSet(set, items) {
+  let s = 0, filled = 0;
+  for (const it of items) if (state[set][it.id]) { s += state[set][it.id]; filled++; }
+  return { s, filled };
+}
+
+// 予測運動FIM合計の改善分を、難易度が易しい項目から優先配分（上限＝各項目の病前スコア）
+function distributeGain(gain) {
+  const pred = {};
+  const cap = {};
+  for (const it of MOTOR_ITEMS) {
+    pred[it.id] = state.cur[it.id];
+    cap[it.id] = Math.max(state.cur[it.id], state.pre[it.id]); // 病前を天井に
+  }
+  let remaining = gain;
+  const maxDiff = 13;
+  while (remaining > 0.01) {
+    const active = MOTOR_ITEMS.filter(it => pred[it.id] < cap[it.id]);
+    if (active.length === 0) break;
+    let wSum = 0;
+    const w = {};
+    for (const it of active) { w[it.id] = (maxDiff + 1 - it.diff); wSum += w[it.id]; }
+    let used = 0;
+    for (const it of active) {
+      const share = remaining * w[it.id] / wSum;
+      const add = Math.min(share, cap[it.id] - pred[it.id]);
+      pred[it.id] += add;
+      used += add;
+    }
+    if (used < 0.005) break;
+    remaining -= used;
+  }
+  return pred;
+}
+
+/* ================= レーダーチャート（SVG） ================= */
+function radarSVG(items, series, colorAxis) {
+  const size = 460, cx = size / 2, cy = size / 2 + 6, rMax = 150;
+  const n = items.length;
+  const angle = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;
+  const pt = (i, v) => {
+    const r = (v / 7) * rMax;
+    return [cx + r * Math.cos(angle(i)), cy + r * Math.sin(angle(i))];
+  };
+  let svg = '<svg viewBox="0 0 ' + size + ' ' + size + '" xmlns="http://www.w3.org/2000/svg" role="img">';
+  for (let lv = 1; lv <= 7; lv++) {
+    const pts = [];
+    for (let i = 0; i < n; i++) pts.push(pt(i, lv).map(x => x.toFixed(1)).join(","));
+    svg += '<polygon points="' + pts.join(" ") + '" fill="none" stroke="#e0e6ea" stroke-width="' + (lv === 7 ? 1.5 : 1) + '"/>';
+  }
+  for (let i = 0; i < n; i++) {
+    const [x, y] = pt(i, 7);
+    svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#e0e6ea"/>';
+    const [lx, ly] = pt(i, 8.15);
+    svg += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" font-size="13" font-weight="600" fill="' + colorAxis + '" text-anchor="middle" dominant-baseline="middle">' + items[i].short + '</text>';
+  }
+  svg += '<text x="' + cx + '" y="' + (cy - rMax - 6) + '" font-size="10" fill="#90a4ae" text-anchor="middle">7</text>';
+  for (const s of series) {
+    const pts = [];
+    for (let i = 0; i < n; i++) pts.push(pt(i, s.values[i]).map(x => x.toFixed(1)).join(","));
+    const dash = s.dash ? ' stroke-dasharray="6,4"' : "";
+    svg += '<polygon points="' + pts.join(" ") + '" fill="' + s.color + '" fill-opacity="' + s.fillOp + '" stroke="' + s.color + '" stroke-width="2.5"' + dash + '/>';
+    for (let i = 0; i < n; i++) {
+      const [x, y] = pt(i, s.values[i]);
+      svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="' + s.color + '"/>';
+    }
+  }
+  svg += "</svg>";
+  return svg;
+}
+
+/* ================= 描画更新 ================= */
+function update() {
+  const dis = DISEASES[state.disease];
+
+  for (const key of Object.keys(DISEASES)) {
+    document.getElementById("dis-" + key).classList.toggle("on", key === state.disease);
+  }
+  document.getElementById("sex-1").classList.toggle("on", state.sex === 1);
+  document.getElementById("sex-2").classList.toggle("on", state.sex === 2);
+  document.getElementById("field-age").classList.toggle("hidden", !dis.needs.age);
+  document.getElementById("field-sex").classList.toggle("hidden", !dis.needs.sex);
+  document.getElementById("field-days").classList.toggle("hidden", !dis.needs.days);
+  document.getElementById("eq-note").textContent = dis.desc;
+
+  for (const set of ["pre", "cur"]) {
+    for (const it of ALL_ITEMS) {
+      for (let s = 1; s <= 7; s++) {
+        document.getElementById("sc-" + set + "-" + it.id + "-" + s)
+          .classList.toggle("on", state[set][it.id] === s);
+      }
+    }
+  }
+
+  const preM = sumSet("pre", MOTOR_ITEMS), preC = sumSet("pre", COG_ITEMS);
+  const curM = sumSet("cur", MOTOR_ITEMS), curC = sumSet("cur", COG_ITEMS);
+  const preMissing = 18 - preM.filled - preC.filled;
+  const curMissing = 18 - curM.filled - curC.filled;
+
+  document.getElementById("pre-progress").innerHTML =
+    preMissing === 0
+      ? "✅ 病前FIM入力済み（運動 " + preM.s + "点／認知 " + preC.s + "点）"
+      : "残り <b>" + preMissing + "</b> 項目（運動 " + preM.s + "点／認知 " + preC.s + "点）";
+  document.getElementById("cur-progress").innerHTML =
+    curMissing === 0
+      ? "✅ 現状FIM入力済み（運動 " + curM.s + "点／認知 " + curC.s + "点）"
+      : "残り <b>" + curMissing + "</b> 項目（運動 " + curM.s + "点／認知 " + curC.s + "点）";
+
+  const results = document.getElementById("results");
+  const needSex = dis.needs.sex && state.sex === null;
+
+  if (preMissing > 0 || curMissing > 0 || needSex) {
+    results.classList.add("waiting");
+    const msgs = [];
+    if (needSex) msgs.push("性別を選択");
+    if (preMissing > 0) msgs.push("病前FIM 残り" + preMissing + "項目");
+    if (curMissing > 0) msgs.push("現状FIM 残り" + curMissing + "項目");
+    document.getElementById("totals").innerHTML =
+      '<div class="none-msg">' + msgs.join("／") + " を入力すると結果が表示されます。</div>";
+    document.getElementById("cap-note").textContent = "";
+    document.getElementById("radar-motor").innerHTML = "";
+    document.getElementById("radar-cog").innerHTML = "";
+    document.getElementById("improve-list").innerHTML = '<div class="none-msg">入力完了後に表示されます。</div>';
+    return;
+  }
+  results.classList.remove("waiting");
+
+  // ---- 予測計算（現状FIM＝入院時FIMとして式に投入、病前を上限にキャップ）----
+  const params = {
+    age: parseInt(document.getElementById("age").value) || 75,
+    days: parseInt(document.getElementById("days").value) || 30,
+    sex: state.sex || 2,
+    mFIM: curM.s,
+    cFIM: curC.s,
+  };
+  const rawPred = Math.max(13, Math.min(91, dis.predict(params)));
+  const capped = rawPred > preM.s;
+  const predM = Math.min(rawPred, preM.s);
+  const gain = predM - curM.s;
+  const gapM = preM.s - curM.s;
+  const gapC = preC.s - curC.s;
+  const predItems = distributeGain(Math.max(0, gain));
+
+  document.getElementById("totals").innerHTML =
+    box("病前 運動FIM（天井）", preM.s + '<small> /91</small>', "pre") +
+    box("現状 運動FIM", curM.s + '<small> /91</small>', "") +
+    box("運動FIMの解離", (gapM > 0 ? "−" : gapM < 0 ? "+" : "±") + Math.abs(gapM) + '<small> 点</small>', "gap") +
+    box("退院時 運動FIM（予測）", Math.round(predM * 10) / 10 + '<small> /91</small>', "") +
+    box("予測利得", (gain >= 0 ? "+" : "") + Math.round(gain * 10) / 10 + '<small> 点</small>', "gain") +
+    box("認知FIMの解離", (gapC > 0 ? "−" : gapC < 0 ? "+" : "±") + Math.abs(gapC) + '<small> 点（病前' + preC.s + "→現状" + curC.s + '）</small>', "gap");
+
+  document.getElementById("cap-note").textContent = capped
+    ? "※ 予測式の計算値（" + (Math.round(rawPred * 10) / 10) + "点）が病前レベルを上回ったため、病前運動FIM（" + preM.s + "点）を上限として表示しています。"
+    : "";
+
+  function box(lbl, val, cls) {
+    return '<div class="total-box ' + cls + '"><div class="lbl">' + lbl + '</div><div class="val">' + val + "</div></div>";
+  }
+
+  // ---- レーダーチャート ----
+  const preMv = MOTOR_ITEMS.map(it => state.pre[it.id]);
+  const curMv = MOTOR_ITEMS.map(it => state.cur[it.id]);
+  const prMv = MOTOR_ITEMS.map(it => predItems[it.id]);
+  document.getElementById("radar-motor").innerHTML = radarSVG(MOTOR_ITEMS, [
+    { values: preMv, color: "#2e8b57", fillOp: 0.06, dash: true },
+    { values: curMv, color: "#90a4ae", fillOp: 0.25 },
+    { values: prMv, color: "#e07b39", fillOp: 0.12 },
+  ], "#1a6b8f");
+
+  const preCv = COG_ITEMS.map(it => state.pre[it.id]);
+  const curCv = COG_ITEMS.map(it => state.cur[it.id]);
+  document.getElementById("radar-cog").innerHTML = radarSVG(COG_ITEMS, [
+    { values: preCv, color: "#2e8b57", fillOp: 0.06, dash: true },
+    { values: curCv, color: "#90a4ae", fillOp: 0.25 },
+  ], "#7b4fa6");
+
+  // ---- 解離がある項目を難易度順に ----
+  const improvable = [];
+  for (const it of MOTOR_ITEMS) {
+    const gap = state.pre[it.id] - state.cur[it.id];
+    if (gap > 0) improvable.push({ ...it, cat: "motor", catLabel: "運動", cur: state.cur[it.id], ceil: state.pre[it.id], gap, pred: predItems[it.id] });
+  }
+  for (const it of COG_ITEMS) {
+    const gap = state.pre[it.id] - state.cur[it.id];
+    if (gap > 0) improvable.push({ ...it, cat: "cog", catLabel: "認知", cur: state.cur[it.id], ceil: state.pre[it.id], gap, pred: null });
+  }
+  improvable.sort((a, b) => {
+    const na = a.diff / (a.cat === "motor" ? 13 : 5);
+    const nb = b.diff / (b.cat === "motor" ? 13 : 5);
+    return na - nb;
+  });
+
+  const list = document.getElementById("improve-list");
+  if (improvable.length === 0) {
+    list.innerHTML = '<div class="none-msg">病前レベルとの解離がある項目はありません（全項目が病前レベルに到達しています）。</div>';
+  } else {
+    list.innerHTML = improvable.map((it, idx) => {
+      const predTxt = it.pred !== null && it.pred - it.cur >= 0.05
+        ? ' <span class="pred-txt">予測 ' + (Math.round(it.pred * 10) / 10) + '点</span>'
+        : "";
+      return '<li>' +
+        '<span class="rank-badge">' + (idx + 1) + '</span>' +
+        '<span class="iname">' + it.name + '</span>' +
+        '<span class="cat ' + it.cat + '">' + it.catLabel + '</span>' +
+        '<span class="gap-badge">解離 −' + it.gap + '</span>' +
+        '<span>現在 ' + it.cur + '点 <span class="arrow">→ 病前 ' + it.ceil + '点</span>' + predTxt + '</span>' +
+        '<span class="diff-note">難易度 ' + it.diff + "/" + (it.cat === "motor" ? 13 : 5) + '</span>' +
+        "</li>";
+    }).join("");
+  }
+}
+
+/* ================= 初期化 ================= */
+buildDiseaseSeg();
+buildFimInputs("fim-pre", "pre");
+buildFimInputs("fim-cur", "cur");
+update();
+</script>
+</body>
+</html>
